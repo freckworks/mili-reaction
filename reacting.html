@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mili-Reaction</title>
+<link id="appFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2316c60c' stroke='%230b2545' stroke-width='8'/%3E%3Cpolygon points='72,18 34,70 62,70 54,110 94,56 66,56' fill='%23ffb703' stroke='%230b2545' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link id="appleTouchIcon" rel="apple-touch-icon" href="">
+<style>
+  html, body {
+    min-height: 100vh;
+    margin: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: 'Consolas', 'Courier New', monospace;
+    display: flex;
+    justify-content: center;
+    padding: 20px 20px 48px 20px;
+    box-sizing: border-box;
+    position: relative;
+  }
+  #madeFromBadge {
+    position: fixed;
+    bottom: 12px;
+    left: 16px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #334155;
+    z-index: 10;
+  }
+  .terminal {
+    width: 100%;
+    max-width: 620px;
+    line-height: 1.5;
+    font-weight: 600;
+  }
+  .header-box {
+    text-align: center;
+  }
+  .black-line { color: #0f172a; font-weight: bold; }
+  .green-title { color: #0a7e24; font-weight: bold; font-size: 1.35em; margin: 4px 0; }
+  .cyan { color: #006494; }
+  .yellow { color: #b56500; }
+  .green { color: #0a7e24; }
+  .red { color: #d90429; }
+  .gray { color: #334155; }
+  .white { color: #0f172a; font-weight: bold; }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 14px 0 10px 0;
+  }
+
+  #reactionPad {
+    width: 100%;
+    height: 250px;
+    border: 4px solid #0f172a;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    box-sizing: border-box;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #0f172a;
+    transition: background-color 0.06s;
+  }
+  .state-idle { background-color: #38bdf8; color: #0f172a; }
+  .state-wait { background-color: #ef233c; color: #ffffff; }
+  .state-go { background-color: #16c60c; color: #ffffff; }
+  .state-result { background-color: #ffb703; color: #0f172a; }
+  .state-early { background-color: #fb5607; color: #ffffff; }
+
+  #padMainText {
+    font-size: 2.1rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+  #padSubText {
+    font-size: 1rem;
+    margin-top: 8px;
+    font-weight: 700;
+  }
+
+  #roundLog {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .round-pill {
+    padding: 4px 10px;
+    border: 2px solid #0f172a;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
+  #finalSummary {
+    display: none;
+    margin-top: 16px;
+    text-align: center;
+    padding: 14px;
+    border: 3px solid #0f172a;
+    background: #ffffff;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div id="madeFromBadge">Made from Notepad</div>
+
+<div class="terminal">
+  <div class="header-box">
+    <div class="black-line">============================================</div>
+    <div class="green-title">Mili-Reaction</div>
+    <div id="bestDisplay" class="green"></div>
+    <div class="black-line">============================================</div>
+  </div>
+  <div class="white">HOW TO PLAY:</div>
+  <div class="gray">1. Click the box (or press Space) to start a round.</div>
+  <div class="gray">2. Wait while the box is RED—do not click early!</div>
+  <div class="gray">3. As soon as it turns GREEN, click or press Space instantly!</div>
+  <div class="gray">4. Complete 5 rounds to record your average speed in ms.</div>
+  <div class="black-line">--------------------------------------------</div>
+
+  <div class="status-bar">
+    <span id="roundLabel">Round: 1 / 5</span>
+    <span id="avgLiveLabel">Average: -- ms</span>
+  </div>
+
+  <div id="reactionPad" class="state-idle">
+    <div id="padMainText">CLICK TO START</div>
+    <div id="padSubText">Or press [Space] / [Enter]</div>
+  </div>
+
+  <div id="roundLog"></div>
+
+  <div id="finalSummary">
+    <div id="sumAvg" class="green" style="font-size:1.3em; font-weight:900;"></div>
+    <div id="sumBestSingle" class="cyan" style="margin-top:4px;"></div>
+    <div id="sumRecord" class="yellow" style="margin-top:4px;"></div>
+    <div style="margin-top:10px; font-weight:bold;">Click the box or press [Space] to play again</div>
+  </div>
+</div>
+
+<script>
+  (function generateEmbeddedAppIcon() {
+    const svgEl = document.getElementById('appFavicon');
+    if (!svgEl) return;
+    const img = new Image();
+    img.onload = function () {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 256, 256);
+      const pngDataUrl = canvas.toDataURL('image/png');
+      svgEl.type = 'image/png';
+      svgEl.href = pngDataUrl;
+      const touchIcon = document.getElementById('appleTouchIcon');
+      if (touchIcon) touchIcon.href = pngDataUrl;
+    };
+    img.src = svgEl.href;
+  })();
+
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function beep(freq, duration) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration / 1000);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration / 1000);
+  }
+
+  const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) {
+    noiseData[i] = Math.random() * 2 - 1;
+  }
+
+  function playRealTrumpetNote(freq, startTime, duration, volume = 0.25) {
+    const harmonics = new Float32Array([
+      0, 0.85, 1.00, 0.92, 0.78, 0.62, 0.48, 0.34, 0.22, 0.14, 0.09, 0.05, 0.03, 0.015
+    ]);
+    const imag = new Float32Array(harmonics.length);
+    const trumpetWave = audioCtx.createPeriodicWave(harmonics, imag, { disableNormalization: false });
+
+    const osc = audioCtx.createOscillator();
+    osc.setPeriodicWave(trumpetWave);
+
+    osc.frequency.setValueAtTime(freq * 0.975, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.028);
+
+    if (duration > 0.35) {
+      const vibrato = audioCtx.createOscillator();
+      const vibGain = audioCtx.createGain();
+      vibrato.frequency.setValueAtTime(5.2, startTime);
+      vibGain.gain.setValueAtTime(0, startTime);
+      vibGain.gain.linearRampToValueAtTime(freq * 0.006, startTime + 0.22);
+      vibrato.connect(vibGain);
+      vibGain.connect(osc.frequency);
+      vibrato.start(startTime);
+      vibrato.stop(startTime + duration + 0.05);
+    }
+
+    const brassFilter = audioCtx.createBiquadFilter();
+    brassFilter.type = 'lowpass';
+    brassFilter.Q.setValueAtTime(1.8, startTime);
+    brassFilter.frequency.setValueAtTime(freq * 1.5, startTime);
+    brassFilter.frequency.exponentialRampToValueAtTime(Math.min(5500, freq * 9), startTime + 0.04);
+    brassFilter.frequency.exponentialRampToValueAtTime(Math.min(3600, freq * 6), startTime + duration);
+
+    const bellPeak = audioCtx.createBiquadFilter();
+    bellPeak.type = 'peaking';
+    bellPeak.frequency.setValueAtTime(1150, startTime);
+    bellPeak.Q.setValueAtTime(2.0, startTime);
+    bellPeak.gain.setValueAtTime(6.5, startTime);
+
+    const breathSrc = audioCtx.createBufferSource();
+    breathSrc.buffer = noiseBuffer;
+    const breathFilter = audioCtx.createBiquadFilter();
+    breathFilter.type = 'bandpass';
+    breathFilter.frequency.setValueAtTime(freq * 3, startTime);
+    breathFilter.Q.setValueAtTime(3.0, startTime);
+    const breathGain = audioCtx.createGain();
+    breathGain.gain.setValueAtTime(volume * 0.35, startTime);
+    breathGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.035);
+
+    breathSrc.connect(breathFilter);
+    breathFilter.connect(breathGain);
+    breathGain.connect(audioCtx.destination);
+    breathSrc.start(startTime);
+    breathSrc.stop(startTime + 0.04);
+
+    const mainGain = audioCtx.createGain();
+    mainGain.gain.setValueAtTime(0.0001, startTime);
+    mainGain.gain.linearRampToValueAtTime(volume, startTime + 0.025);
+    mainGain.gain.setValueAtTime(volume * 0.92, startTime + Math.max(0.03, duration - 0.035));
+    mainGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(brassFilter);
+    brassFilter.connect(bellPeak);
+    bellPeak.connect(mainGain);
+    mainGain.connect(audioCtx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+  }
+
+  function playTrumpetChord(freqs, startTime, duration, volumePerNote = 0.095) {
+    freqs.forEach((f, idx) => {
+      playRealTrumpetNote(f, startTime + idx * 0.003, duration, volumePerNote);
+    });
+  }
+
+  function playVictoryFanfare() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime + 0.03;
+    const chordCEGC = [261.63, 329.63, 392.00, 523.25];
+    const grid = 0.17;
+
+    playTrumpetChord(chordCEGC, now, grid * 0.85, 0.09);
+    playTrumpetChord(chordCEGC, now + grid * 1, grid * 0.85, 0.095);
+    playTrumpetChord(chordCEGC, now + grid * 2, grid * 0.85, 0.10);
+    playTrumpetChord(chordCEGC, now + grid * 3, grid * 3.0, 0.115);
+  }
+
+  let bestAvg = localStorage.getItem('miliReactionBestAvg') ? parseInt(localStorage.getItem('miliReactionBestAvg'), 10) : null;
+  let state = 'idle'; // idle | wait | go | result | early | finished
+  let times = [];
+  let waitTimer = null;
+  let greenStartTime = 0;
+
+  const padEl = document.getElementById('reactionPad');
+  const mainTextEl = document.getElementById('padMainText');
+  const subTextEl = document.getElementById('padSubText');
+  const roundLabelEl = document.getElementById('roundLabel');
+  const avgLiveLabelEl = document.getElementById('avgLiveLabel');
+  const roundLogEl = document.getElementById('roundLog');
+  const finalSummaryEl = document.getElementById('finalSummary');
+  const bestDisplayEl = document.getElementById('bestDisplay');
+
+  function updateBestDisplay() {
+    if (bestAvg !== null) {
+      bestDisplayEl.textContent = `Personal Best (5-Round Avg): ${bestAvg} ms`;
+    } else {
+      bestDisplayEl.textContent = 'Test your reflex speed in milliseconds!';
+    }
+  }
+
+  function setPadState(newState, mainText, subText) {
+    state = newState;
+    padEl.className = `state-${newState === 'finished' ? 'result' : newState}`;
+    mainTextEl.textContent = mainText;
+    subTextEl.textContent = subText;
+  }
+
+  function renderPills() {
+    roundLogEl.innerHTML = '';
+    times.forEach((ms, i) => {
+      const span = document.createElement('span');
+      span.className = 'round-pill';
+      span.textContent = `R${i + 1}: ${ms} ms`;
+      roundLogEl.appendChild(span);
+    });
+    if (times.length > 0) {
+      const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+      avgLiveLabelEl.textContent = `Average: ${avg} ms`;
+    } else {
+      avgLiveLabelEl.textContent = 'Average: -- ms';
+    }
+    roundLabelEl.textContent = `Round: ${Math.min(times.length + 1, 5)} / 5`;
+  }
+
+  function startRound() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (state === 'finished') {
+      times = [];
+      finalSummaryEl.style.display = 'none';
+      renderPills();
+    }
+    clearTimeout(waitTimer);
+    setPadState('wait', 'WAIT FOR GREEN...', 'Keep your finger ready');
+    beep(330, 80);
+
+    const randomDelay = Math.floor(Math.random() * 3000) + 1500; // 1.5s - 4.5s
+    waitTimer = setTimeout(() => {
+      greenStartTime = performance.now();
+      setPadState('go', 'CLICK NOW!', 'HIT IT!');
+      beep(880, 90);
+    }, randomDelay);
+  }
+
+  function handleAction() {
+    if (state === 'idle' || state === 'result' || state === 'early' || state === 'finished') {
+      startRound();
+      return;
+    }
+
+    if (state === 'wait') {
+      clearTimeout(waitTimer);
+      beep(200, 180);
+      setPadState('early', 'TOO EARLY!', 'Click or press Space to retry this round');
+      return;
+    }
+
+    if (state === 'go') {
+      const reactionMs = Math.max(1, Math.round(performance.now() - greenStartTime));
+      times.push(reactionMs);
+      renderPills();
+      beep(660, 80);
+
+      if (times.length < 5) {
+        setPadState('result', `${reactionMs} ms`, 'Click or press Space for next round');
+      } else {
+        finishAllRounds(reactionMs);
+      }
+    }
+  }
+
+  function finishAllRounds(lastMs) {
+    const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+    const fastestSingle = Math.min(...times);
+
+    setPadState('finished', `${avg} ms (AVG)`, `Last round: ${lastMs} ms`);
+    finalSummaryEl.style.display = 'block';
+    document.getElementById('sumAvg').textContent = `5-ROUND AVERAGE: ${avg} ms`;
+    document.getElementById('sumBestSingle').textContent = `Fastest Single Reflex: ${fastestSingle} ms`;
+
+    if (bestAvg === null || avg < bestAvg) {
+      bestAvg = avg;
+      localStorage.setItem('miliReactionBestAvg', bestAvg);
+      updateBestDisplay();
+      document.getElementById('sumRecord').textContent = 'NEW PERSONAL RECORD SAVED!';
+    } else {
+      document.getElementById('sumRecord').textContent = `Personal Best Average: ${bestAvg} ms`;
+    }
+
+    playVictoryFanfare();
+  }
+
+  padEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handleAction();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === 'Enter') {
+      e.preventDefault();
+      handleAction();
+    }
+  });
+
+  updateBestDisplay();
+</script>
+</body>
+</html>
