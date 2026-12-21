@@ -18,7 +18,7 @@
     font-family: 'Consolas', 'Courier New', monospace;
     display: flex;
     justify-content: center;
-    padding: 20px 20px 48px 20px;
+    padding: 20px 20px 64px 20px;
     box-sizing: border-box;
     position: relative;
   }
@@ -29,6 +29,7 @@
     font-size: 0.85rem;
     font-weight: 700;
     color: #334155;
+    line-height: 1.4;
     z-index: 10;
   }
   .terminal {
@@ -119,7 +120,7 @@
 </head>
 <body>
 
-<div id="madeFromBadge">Made from Notepad</div>
+<div id="madeFromBadge">Made from Notepad<br>For mobile, refresh the site to play again.</div>
 
 <div class="terminal">
   <div class="header-box">
@@ -285,7 +286,7 @@
   }
 
   let bestAvg = localStorage.getItem('miliReactionBestAvg') ? parseInt(localStorage.getItem('miliReactionBestAvg'), 10) : null;
-  let state = 'idle'; // idle | wait | go | result | early | finished
+  let state = 'idle';
   let times = [];
   let waitTimer = null;
   let greenStartTime = 0;
@@ -342,7 +343,7 @@
     setPadState('wait', 'WAIT FOR GREEN...', 'Keep your finger ready');
     beep(330, 80);
 
-    const randomDelay = Math.floor(Math.random() * 3000) + 1500; // 1.5s - 4.5s
+    const randomDelay = Math.floor(Math.random() * 3000) + 1500;
     waitTimer = setTimeout(() => {
       greenStartTime = performance.now();
       setPadState('go', 'CLICK NOW!', 'HIT IT!');
